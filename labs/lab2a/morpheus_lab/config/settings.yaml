@@ -26,6 +26,14 @@ storage:
   audit_jsonl: data/audit.jsonl
   fingerprint_state: data/fingerprint_profiles.json
   parquet_directory: exports
+  high_load_metrics: data/high_load_metrics.jsonl
+
+high_load:
+  lab_xai_provider: deterministic
+  detector_capacity_per_sec: 30
+  orchestrator_capacity_per_sec: 5
+  ingress_capacity: 1000
+  alert_capacity: 100
 
 observability:
   enabled: true

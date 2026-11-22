@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 import json
+import time
+import uuid
+from collections import deque
+from datetime import datetime, timezone
+from pathlib import Path
 
 from morpheus_lite.config import load_settings
 from morpheus_lite.inference import InferenceRequest, ResilientInference
@@ -74,14 +79,48 @@ Threat Hunter Findings:
 Responsible-AI Policy:
 {json.dumps(rai, indent=2)}
 
-Include: trigger reason, strongest evidence, MITRE ATT&CK interpretation,
+Include: trigger reason, strongest evidence, MITRE ATT\u0026CK interpretation,
 uncertainty, why human approval may be required, and the recommended next step.
 """
 
 
+def _load_json_file(path: str) -> dict:
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def compute_system_status(det_util: float, orch_util: float,
+                           ingress_bl: float, alert_bl: float) -> str:
+    if det_util > 90 or orch_util > 90 or ingress_bl > 500 or alert_bl > 50:
+        return "Overloaded"
+    if det_util > 70 or orch_util > 70 or ingress_bl > 100 or alert_bl > 10:
+        return "High Load"
+    return "Normal"
+
+
+def write_metrics_snapshot(metrics_path: Path, snapshot: dict) -> None:
+    Path("data").mkdir(exist_ok=True)
+    with open(metrics_path, "a") as f:
+        f.write(json.dumps(snapshot) + "\n")
+
+
 def main() -> None:
     settings = load_settings()
+    hl_cfg = settings.raw.get("high_load", {})
+    det_capacity = float(hl_cfg.get("detector_capacity_per_sec", 30))
+    orch_capacity = float(hl_cfg.get("orchestrator_capacity_per_sec", 5))
+    ingress_capacity = int(hl_cfg.get("ingress_capacity", 1000))
+    alert_capacity = int(hl_cfg.get("alert_capacity", 100))
+
     inference_config = settings.raw.get("inference", {})
+    # Use deterministic provider in high-load mode for reproducible measurement
+    if hl_cfg.get("lab_xai_provider"):
+        inference_config = dict(inference_config)
+        inference_config["provider"] = hl_cfg["lab_xai_provider"]
+
     inference = ResilientInference(inference_config)
     meta_agent = MetaAIAgent()
     storage_cfg = settings.raw.get("storage", {})
@@ -92,12 +131,22 @@ def main() -> None:
     if settings.raw.get("observability", {}).get("enabled", True):
         start_metrics(int(settings.raw.get("observability", {}).get("prometheus_port", 9108)))
 
-    consumer = create_consumer(settings, "alerts", "agent-orchestrator")
+    group_id = f"agent-orchestrator-{uuid.uuid4().hex[:8]}"
+    consumer = create_consumer(settings, "alerts", group_id)
     producer = create_producer(settings)
-    print(f"Agent orchestrator listening on {settings.topic('alerts')}")
+
+    metrics_path = Path(storage_cfg.get("high_load_metrics", "data/high_load_metrics.jsonl"))
+
+    print(f"Agent orchestrator ready on {settings.topic('alerts')} "
+          f"[group={group_id}, partitions={settings.topic('alerts')}:0]")
+
+    total_orchestrated = 0
+    alert_times: deque[float] = deque(maxlen=50)
+    snapshot_seq = 0
 
     for message in consumer:
         alert = message.value
+        orchestrator_start_ts = time.time()
         try:
             with timed("agent_orchestration"):
                 investigation = threat_hunter_agent(alert)
@@ -113,6 +162,8 @@ def main() -> None:
                         },
                     )
                 )
+                orchestrator_finish_ts = time.time()
+
                 xai = {
                     "agent": f"{response.provider} XAI Agent",
                     "alert_id": alert["alert_id"],
@@ -128,14 +179,90 @@ def main() -> None:
                 final_case = {"alert": alert, "investigation": investigation, "rai": rai, "xai": xai}
                 meta_ai = meta_agent.review(final_case)
                 final_case["meta_ai"] = meta_ai
-                final_case["status"] = "awaiting_human_decision" if rai["human_approval_required"] or not meta_ai["approved"] else "reviewed"
+                final_case["status"] = (
+                    "awaiting_human_decision"
+                    if rai["human_approval_required"] or not meta_ai["approved"]
+                    else "reviewed"
+                )
 
                 publish(producer, settings.topic("investigations"), final_case)
                 publish(producer, settings.topic("explanations"), xai)
                 publish(producer, settings.topic("rai_audit"), rai)
                 publish(producer, settings.topic("meta_ai"), meta_ai)
                 audit_store.append(final_case)
+
+                total_orchestrated += 1
+                alert_times.append(orchestrator_finish_ts)
                 print(f"Processed {alert['alert_id']} -> {final_case['status']}")
+
+                # --- Compute high-load metrics snapshot ---
+                det_m = alert.get("detector_metrics", {})
+                source_event = alert.get("source_event", {})
+                generator_ts = float(source_event.get("generator_ts", orchestrator_start_ts))
+                det_start_ts = float(det_m.get("detector_start_ts", orchestrator_start_ts))
+                det_finish_ts = float(det_m.get("detector_finish_ts", orchestrator_start_ts))
+
+                det_queue_wait_ms = round(det_m.get("queue_wait_ms", 0), 2)
+                det_processing_ms = round(det_m.get("processing_ms", 0), 2)
+                orch_queue_wait_ms = round((orchestrator_start_ts - det_finish_ts) * 1000, 2)
+                orch_processing_ms = round((orchestrator_finish_ts - orchestrator_start_ts) * 1000, 2)
+                e2e_latency_ms = round((orchestrator_finish_ts - generator_ts) * 1000, 2)
+
+                # Throughput rates
+                if len(alert_times) >= 2:
+                    window = alert_times[-1] - alert_times[0] + 0.001
+                    orch_rate = len(alert_times) / window
+                else:
+                    orch_rate = 0.0
+
+                # Read shared stats from other processes
+                run_stats = _load_json_file("data/run_stats.json")
+                det_stats = _load_json_file("data/detector_stats.json")
+
+                run_id = source_event.get("run_id", run_stats.get("run_id", "unknown"))
+                profile = run_stats.get("profile", "unknown")
+                gen_rate = run_stats.get("events_per_sec", 0.0)
+                total_generated = run_stats.get("total_generated", 0)
+                det_rate = det_stats.get("events_per_sec", 0.0)
+                total_detected = det_stats.get("total_detected", 0)
+
+                # Utilization estimates
+                det_util = min(100.0, (det_rate / det_capacity) * 100) if det_capacity > 0 else 0
+                orch_util = min(100.0, (orch_rate / orch_capacity) * 100) if orch_capacity > 0 else 0
+
+                # Backlog estimates (queue wait × throughput)
+                ingress_bl = round(max(0.0, det_queue_wait_ms * det_rate / 1000), 1)
+                alert_bl = round(max(0.0, orch_queue_wait_ms * orch_rate / 1000), 1)
+
+                system_status = compute_system_status(det_util, orch_util, ingress_bl, alert_bl)
+                snapshot_seq += 1
+
+                snapshot = {
+                    "run_id": run_id,
+                    "ts": datetime.now(timezone.utc).isoformat(),
+                    "profile": profile,
+                    "snapshot_seq": snapshot_seq,
+                    "generator_events_per_sec": round(gen_rate, 2),
+                    "detector_events_per_sec": round(det_rate, 2),
+                    "orchestrator_alerts_per_sec": round(orch_rate, 2),
+                    "detector_utilization_pct": round(det_util, 1),
+                    "orchestrator_utilization_pct": round(orch_util, 1),
+                    "ingress_backlog_estimate": ingress_bl,
+                    "ingress_capacity": ingress_capacity,
+                    "alert_backlog_estimate": alert_bl,
+                    "alert_capacity": alert_capacity,
+                    "detector_queue_wait_ms": det_queue_wait_ms,
+                    "detector_processing_ms": det_processing_ms,
+                    "orchestrator_queue_wait_ms": orch_queue_wait_ms,
+                    "orchestrator_processing_ms": orch_processing_ms,
+                    "e2e_latency_ms": e2e_latency_ms,
+                    "system_status": system_status,
+                    "total_generated": total_generated,
+                    "total_detected": total_detected,
+                    "total_orchestrated": total_orchestrated,
+                }
+                write_metrics_snapshot(metrics_path, snapshot)
+
         except Exception as exc:
             publish(
                 producer,

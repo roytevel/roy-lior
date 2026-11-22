@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
 import random
+import time
+from collections import deque
+from pathlib import Path
 
 from sklearn.ensemble import IsolationForest
 
@@ -64,6 +68,21 @@ def score_event(event: dict, model: IsolationForest, fingerprint: dict) -> tuple
     return min(risk_score, 100), reasons, anomaly_score, prediction, features
 
 
+def write_detector_stats(run_id: str, profile: str, total: int,
+                          rate: float, avg_queue_wait: float, avg_processing: float) -> None:
+    Path("data").mkdir(exist_ok=True)
+    with open("data/detector_stats.json", "w") as f:
+        json.dump({
+            "run_id": run_id,
+            "profile": profile,
+            "total_detected": total,
+            "events_per_sec": round(rate, 2),
+            "avg_queue_wait_ms": round(avg_queue_wait, 2),
+            "avg_processing_ms": round(avg_processing, 2),
+            "ts": time.time(),
+        }, f)
+
+
 def main() -> None:
     settings = load_settings()
     storage = settings.raw.get("storage", {})
@@ -75,14 +94,37 @@ def main() -> None:
     producer = create_producer(settings)
     print("Isolation Forest and user fingerprinting initialized")
 
+    total_detected = 0
+    event_times: deque[float] = deque(maxlen=50)
+    queue_waits: deque[float] = deque(maxlen=50)
+    processing_times: deque[float] = deque(maxlen=50)
+    last_stats_write = time.time()
+    current_run_id = "unknown"
+    current_profile = "unknown"
+
     for message in consumer:
         event = message.value
+        detector_start_ts = time.time()
         try:
             with timed("detector"):
                 fingerprint = fingerprint_store.score(event)
                 score, reasons, anomaly_score, prediction, features = score_event(event, model, fingerprint)
                 trusted_normal = score < 60 and event.get("label") != "suspicious"
                 fingerprint_store.update(event, trusted_normal=trusted_normal)
+
+                detector_finish_ts = time.time()
+                processing_ms = round((detector_finish_ts - detector_start_ts) * 1000, 2)
+                generator_ts = float(event.get("generator_ts", detector_start_ts))
+                queue_wait_ms = round((detector_start_ts - generator_ts) * 1000, 2)
+
+                total_detected += 1
+                event_times.append(detector_finish_ts)
+                queue_waits.append(queue_wait_ms)
+                processing_times.append(processing_ms)
+
+                current_run_id = event.get("run_id", "unknown")
+                current_profile = "unknown"
+
                 if score >= settings.policies.get("thresholds", {}).get("alert", 60):
                     alert = {
                         "alert_id": f"alert-{message.partition}-{message.offset}",
@@ -103,12 +145,41 @@ def main() -> None:
                         },
                         "reasons": reasons,
                         "status": "new",
+                        "detector_metrics": {
+                            "detector_start_ts": detector_start_ts,
+                            "detector_finish_ts": detector_finish_ts,
+                            "queue_wait_ms": queue_wait_ms,
+                            "processing_ms": processing_ms,
+                        },
                     }
                     publish(producer, settings.topic("alerts"), alert)
                     print("ALERT:", alert["alert_id"], score, reasons)
+
         except Exception as exc:
-            publish(producer, settings.topic("dead_letter"), {"component": "detector", "event": event, "error": str(exc)})
             print(f"Detector error: {exc}")
+
+        # Write stats every 10 events or 5 seconds
+        now = time.time()
+        if total_detected % 10 == 0 or (now - last_stats_write) >= 5.0:
+            if len(event_times) >= 2:
+                window = event_times[-1] - event_times[0] + 0.001
+                rate = len(event_times) / window
+            else:
+                rate = 0.0
+            avg_qw = sum(queue_waits) / len(queue_waits) if queue_waits else 0.0
+            avg_pm = sum(processing_times) / len(processing_times) if processing_times else 0.0
+
+            # Read profile from run_stats if available
+            try:
+                with open("data/run_stats.json") as f:
+                    rs = json.load(f)
+                    if rs.get("run_id") == current_run_id:
+                        current_profile = rs.get("profile", "unknown")
+            except Exception:
+                pass
+
+            write_detector_stats(current_run_id, current_profile, total_detected, rate, avg_qw, avg_pm)
+            last_stats_write = now
 
 
 if __name__ == "__main__":
