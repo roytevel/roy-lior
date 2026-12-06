@@ -82,7 +82,7 @@ python3 telemetry_generator.py --profile normal --events 500
 
 **Observations:**
 
-At 5 events/s the pipeline was still comfortable. Utilization jumped a bit compared to baseline but both stages stayed well under 25%. Backlogs remained empty. The E2E latency went up slightly to ~26ms, which makes sense because there are more events competing for processing. Queue wait was now around 4-5ms instead of 2ms, but that is still negligible. All 500 events were processed and the final backlogs were empty.
+At 5 events/s the pipeline was still comfortable. Utilization jumped a bit compared to baseline but both stages stayed well under 25%. Backlogs remained empty. The E2E latency went up slightly to ~26ms, which makes sense because there are more events competing for processing. Queue wait was now around 4-5ms instead of 2ms, but that is still negligible. 490 out of 500 generated events were detected; the 10-event gap reflects events that passed through the pipeline before the run-ID snapshot was registered at startup. The final backlogs were empty.
 
 ![Normal load — throughput](photos/experiment_B_1.png)
 ![Normal load — metrics table](photos/experiment_B_2.png)
@@ -152,7 +152,7 @@ python3 telemetry_generator.py --profile sustained --events 5000
 
 **Observations:**
 
-At 25 events/s sustained, the detector was working hard at 85% utilization but kept up. The orchestrator however hit 100% and fell behind — it only processed 1404 alerts out of approximately 1750 that were generated above the alert threshold. This means the orchestrator was the bottleneck, not the detector.
+At 25 events/s sustained, the detector was working hard at 85% utilization but kept up. The orchestrator however hit 100% and fell behind — it only processed 1404 alerts out of approximately 1534 expected (7.67 alerts/s × ~200 s run duration), meaning roughly 130 alerts were still queued when the run ended. This means the orchestrator was the bottleneck, not the detector.
 
 The interesting thing here is that the queue waits were actually quite short (under 3ms) even though utilization was at 100%. This is because the orchestrator was handling approximately the right number of alerts to stay roughly even, just barely. The backlog estimates stayed low, but orchestration was clearly not finishing everything.
 
@@ -246,7 +246,7 @@ Queue wait latency is the best metric for triggering backpressure. Utilization p
 
 ## Submission Checklist
 
-- [x] `lab2b_high_load_metrics.csv` downloaded (from dashboard for each experiment)
+- [x] `lab2b_high_load_metrics.csv` — all five experiments, included in repository root of this lab
 - [x] Throughput screenshots (experiments A–E)
 - [x] Backlog screenshots (experiments C–E)
 - [x] Latency decomposition screenshots

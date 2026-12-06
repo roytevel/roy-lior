@@ -1,0 +1,6 @@
+experiment,profile,events_total,run_id,generated_rate_eps,detector_rate_eps,orchestrator_rate_eps,detector_utilization_pct,orchestrator_utilization_pct,peak_ingress_backlog,ingress_capacity,peak_alert_backlog,alert_capacity,detector_queue_wait_ms,detector_processing_latency_ms,orchestrator_queue_wait_ms,orchestrator_processing_latency_ms,e2e_latency_ms,final_status,generated_count,detected_count,orchestrated_count
+A,baseline,120,00402401,1.01,1.02,0.31,3.4,6.2,0,1000,0,100,2.04,12.13,2.40,0.07,16.64,Normal,120,120,37
+B,normal,500,ec5f5c01,5.01,5.11,1.09,17.0,21.8,0,1000,0,100,4.55,17.16,4.42,0.09,26.22,Normal,500,490,116
+C,burst,2000,0f7f374f,49.55,111.76,33.64,100.0,100.0,244,1000,0.1,100,2187.50,6.44,3.58,0.05,2197.57,Overloaded,2000,2000,493
+D,sustained,5000,4b320061,25.0,25.49,7.67,85.0,100.0,0,1000,0,100,1.94,10.56,2.46,0.10,15.06,Overloaded,5000,4990,1404
+E,attack_surge,5000,c4b16bcf,25.0,25.48,25.49,84.9,100.0,0,1000,0.1,100,1.96,10.91,2.17,0.06,15.09,Overloaded,5000,5000,4638
