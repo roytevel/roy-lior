@@ -32,6 +32,10 @@ Two things changed compared to M1:
 
 ## 1. Architecture
 
+![Architecture diagram](architecture.png)
+
+The same pipeline in text form:
+
 ```
 ╔════════════════════════════════════════════════════════╗
 ║  1. SYNTHETIC DATA GENERATOR                           ║
