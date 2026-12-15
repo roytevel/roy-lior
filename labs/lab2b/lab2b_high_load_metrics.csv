@@ -1,6 +1,6 @@
-experiment,profile,events_total,run_id,generated_rate_eps,detector_rate_eps,orchestrator_rate_eps,detector_utilization_pct,orchestrator_utilization_pct,peak_ingress_backlog,ingress_capacity,peak_alert_backlog,alert_capacity,detector_queue_wait_ms,detector_processing_latency_ms,orchestrator_queue_wait_ms,orchestrator_processing_latency_ms,e2e_latency_ms,final_status,generated_count,detected_count,orchestrated_count
-A,baseline,120,00402401,1.01,1.02,0.31,3.4,6.2,0,1000,0,100,2.04,12.13,2.40,0.07,16.64,Normal,120,120,37
-B,normal,500,ec5f5c01,5.01,5.11,1.09,17.0,21.8,0,1000,0,100,4.55,17.16,4.42,0.09,26.22,Normal,500,490,116
-C,burst,2000,0f7f374f,49.55,111.76,33.64,100.0,100.0,244,1000,0.1,100,2187.50,6.44,3.58,0.05,2197.57,Overloaded,2000,2000,493
-D,sustained,5000,4b320061,25.0,25.49,7.67,85.0,100.0,0,1000,0,100,1.94,10.56,2.46,0.10,15.06,Overloaded,5000,4990,1404
-E,attack_surge,5000,c4b16bcf,25.0,25.48,25.49,84.9,100.0,0,1000,0.1,100,1.96,10.91,2.17,0.06,15.09,Overloaded,5000,5000,4638
+experiment,profile,events_total,run_id,snapshots,generated_rate_eps_mean,detector_rate_eps_mean,orchestrator_rate_eps_mean,detector_utilization_pct_mean,orchestrator_utilization_pct_mean,peak_ingress_backlog_est,ingress_capacity,peak_alert_backlog_est,alert_capacity,detector_queue_wait_ms_mean,detector_queue_wait_ms_max,detector_processing_ms_mean,orchestrator_queue_wait_ms_mean,orchestrator_processing_ms_mean,e2e_latency_ms_mean,e2e_latency_ms_p95,e2e_latency_ms_max,status_overloaded_share_pct,status_high_load_share_pct,generated_count,detected_count,orchestrated_count
+A,baseline,120,61920997,114,1.03,1.01,0.96,3.36,19.27,0.0,1000,0.3,100,5.32,9.78,18.51,5.94,0.1,29.87,33.46,178.97,0.0,0.0,120,120,114
+B,normal,500,ca24912d,494,5.03,5.07,5.08,16.91,99.48,0.3,1000,0.8,100,5.7,50.87,20.03,4.09,0.08,29.9,33.93,164.42,99.8,0.0,500,500,494
+C,burst,2000,57bb08e3,1994,49.43,98.8,98.67,92.48,99.95,254.8,1000,9.2,100,770.99,2055.05,6.84,3.85,0.04,781.72,1842.92,2063.78,100.0,0.0,2000,2000,1994
+D,sustained,5000,2bd77466,4994,25.02,25.58,25.47,85.14,99.98,3.3,1000,2.6,100,2.44,129.69,10.46,2.66,0.05,15.61,17.48,293.99,100.0,0.0,5000,5000,4994
+E,attack_surge,5000,06421189,4994,25.02,25.59,25.46,85.17,99.98,4.6,1000,4.1,100,2.41,109.61,10.17,2.79,0.06,15.43,17.03,356.32,100.0,0.0,5000,5000,4994
