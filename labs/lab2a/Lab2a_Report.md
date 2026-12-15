@@ -113,7 +113,7 @@ Endpoint logs from web-01, the specific process name that ran, and confirmation 
 
 **Justification:**
 
-I approve the recommendation because the alert is backed by six separate indicators: 30 failed login attempts, ~38 MB of outbound data transfer, 150 running processes, a login from Iran (outside the normal profile), a suspicious process event type, and an Isolation Forest anomaly flag. These are independent signals that all point in the same direction — a service account that is likely compromised and may be exfiltrating data. The proposed action (isolation with human approval) is proportionate to a risk score of 100. The RAI policy is working correctly by requiring a human to authorize the action before anything is executed. The Meta-AI review found no logical issues with the recommendation. Some uncertainty remains because the user fingerprint has no historical baseline yet, but the other evidence is strong enough to justify the decision.
+I approve the recommendation because the alert is backed by six separate indicators: 30 failed login attempts, ~38 MB of outbound data transfer, 150 running processes, a login from Iran (outside the normal profile), a suspicious process event type, and an Isolation Forest anomaly flag. These signals all point in the same direction — a service account that is likely compromised and may be exfiltrating data. They are not six independent confirmations, though: all of them come from the same event record, and the Isolation Forest flag is computed from some of the same fields (failed logins, outbound bytes, process count), so they are correlated and count as less evidence than six separate sources would. What strengthens the case is that the values are all extreme at once, not that they were verified separately. The proposed action (isolation with human approval) is proportionate to a risk score of 100. The RAI policy is working correctly by requiring a human to authorize the action before anything is executed. The Meta-AI review found no logical issues with the recommendation. Some uncertainty remains because the user fingerprint has no historical baseline yet, but the other evidence is strong enough to justify the decision.
 
 ---
 
@@ -143,14 +143,14 @@ The export script ran successfully:
 Exported 161 records to exports/morpheus_lite_20261108_163236.parquet
 ```
 
-The exported Parquet file contains 161 audit records. Each record can be linked across pipeline stages using `alert_id` and `correlation_id`.
+The exported Parquet file contains 161 audit records. Each record can be linked across pipeline stages using `alert_id` and `correlation_id`. The file is included in this repository as `exports/morpheus_lite_20261108_163236.parquet`.
 
 ---
 
 ## Part I — Reflection
 
 **1. Did my decision agree with the AI recommendation?**  
-Yes. The AI recommended isolation with human approval, and I approved it. The six independent evidence items gave me enough confidence to agree with the recommendation.
+Yes. The AI recommended isolation with human approval, and I approved it. The six evidence items gave me enough confidence to agree with the recommendation, with the caveat from Part F that they are correlated and come from a single event record.
 
 **2. Which evidence had the greatest influence?**  
 The combination of 30 failed logins and 38 MB outbound transfer was the most convincing. Each one alone could have an innocent explanation, but together they strongly suggest credential abuse followed by data exfiltration.

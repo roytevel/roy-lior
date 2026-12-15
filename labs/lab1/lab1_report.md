@@ -94,9 +94,20 @@ The attackers began by sending invoice-themed emails from consumer accounts cont
 | Invoice-themed phishing email | Initial Access | Phishing: Spearphishing via Service (T1566.003) | Report describes invoice emails from consumer accounts with no payload, used to establish pretext | Email gateway logs; flag messages from consumer domains impersonating vendors |
 | Vishing — IT impersonation phone call | Initial Access | Phishing: Vishing (T1566.004) | Report explicitly states callers posed as internal IT helpdesk | No direct log source; correlate with subsequent RMM install events as a signal |
 | Screen sharing via Zoom / Teams / Quick Assist | Command & Control | Remote Access Software (T1219) | Report explicitly names these tools as used in attack | Process creation logs; alert on unexpected screen-sharing apps launched by non-IT users |
-| RMM tool installation (AnyDesk / Zoho / Bomgar) | Persistence / C2 | Remote Access Software (T1219) | Report explicitly names AnyDesk, Zoho Assist, Bomgar, SuperOps | EDR alert on RMM binary installation; check parent process and user context |
+| RMM tool installation (AnyDesk / Zoho / Bomgar) | Command and Control | Remote Access Software (T1219) | Report explicitly names AnyDesk, Zoho Assist, Bomgar, SuperOps | EDR alert on RMM binary installation; check parent process and user context |
 | File search for sensitive legal documents | Collection | Data from Local System (T1005) | Report describes attackers searching and staging files | File access logs; EDR alert on mass file reads from legal document directories |
 | Data exfiltration via remote transfer or USB | Exfiltration | Exfiltration Over C2 Channel (T1041) / Exfiltration over Physical Medium (T1052) | Report describes both remote exfil and physical USB intrusions | DLP alerts on large outbound transfers; USB device logs on endpoints |
+
+### ATT&CK References
+
+| Technique | Direct link |
+|-----------|-------------|
+| T1566.003 — Phishing: Spearphishing via Service | https://attack.mitre.org/techniques/T1566/003/ |
+| T1566.004 — Phishing: Spearphishing Voice | https://attack.mitre.org/techniques/T1566/004/ |
+| T1219 — Remote Access Software | https://attack.mitre.org/techniques/T1219/ |
+| T1005 — Data from Local System | https://attack.mitre.org/techniques/T1005/ |
+| T1041 — Exfiltration Over C2 Channel | https://attack.mitre.org/techniques/T1041/ |
+| T1052 — Exfiltration Over Physical Medium | https://attack.mitre.org/techniques/T1052/ |
 
 ---
 
@@ -156,6 +167,12 @@ The attackers began by sending invoice-themed emails from consumer accounts cont
 - Confirmation that the email was specifically crafted to target the individual (spearphishing vs. bulk)
 - Evidence that the email was sent through a third-party service rather than directly
 - Clarification of whether ATT&CK considers a purely pretextual email (no malicious content) as phishing
+
+---
+
+## Step 6 | Insights and Lessons Learned
+
+Converting the narrative into ATT&CK showed us that the strongest SOC signals in this campaign are not the phishing steps, which leave almost no technical trace, but the later steps: an RMM tool installed by a non-IT user (T1219) and an outbound transfer during an active remote session (T1041). Only these two can be seen in EDR and DLP telemetry, so a SOC should build its detections around them and use the email and the phone call only as context for correlation. We also learned to separate what the source reports from our own inference: the invoice email and the call are described in the report, but whether the email counts as T1566.003 is our interpretation, and we marked it as uncertain in Step 5.
 
 ---
 
