@@ -1,0 +1,7 @@
+fpr_budget,profile,anomalies,detected,recall
+0.01,admin,166,96,0.5783
+0.01,analyst,543,152,0.2799
+0.01,developer,437,124,0.2838
+0.005,admin,166,65,0.3916
+0.005,analyst,543,120,0.221
+0.005,developer,437,86,0.1968

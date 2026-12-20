@@ -1,0 +1,17 @@
+fpr_budget,anomaly_type,difficulty,anomalies,detected,recall
+0.01,A1,obvious,142,18,0.1268
+0.01,A1,subtle,141,23,0.1631
+0.01,A2,obvious,144,27,0.1875
+0.01,A2,subtle,142,9,0.0634
+0.01,A3,obvious,147,147,1.0
+0.01,A3,subtle,141,105,0.7447
+0.01,A4,obvious,140,42,0.3
+0.01,A4,subtle,149,1,0.0067
+0.005,A1,obvious,142,7,0.0493
+0.005,A1,subtle,141,6,0.0426
+0.005,A2,obvious,144,12,0.0833
+0.005,A2,subtle,142,6,0.0423
+0.005,A3,obvious,147,147,1.0
+0.005,A3,subtle,141,77,0.5461
+0.005,A4,obvious,140,16,0.1143
+0.005,A4,subtle,149,0,0.0

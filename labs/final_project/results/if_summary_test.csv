@@ -1,0 +1,3 @@
+model,fpr_budget,tp,fp,fn,tn,precision,recall,f1,false_alerts_per_1000_normal,false_alerts_per_day,average_precision,roc_auc
+Isolation Forest,0.01,372,99,774,12011,0.7898,0.3246,0.4601,8.18,8.25,0.609,0.9155
+Isolation Forest,0.005,271,37,875,12073,0.8799,0.2365,0.3728,3.06,3.08,0.609,0.9155
